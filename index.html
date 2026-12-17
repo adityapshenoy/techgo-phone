@@ -125,6 +125,12 @@
       if(points.length===0&&coords[last])points.push(coords[last]);
       return points.map(([lon,lat])=>{const north=(lat-position[0])*111320;const east=(lon-position[1])*111320*Math.cos(rad(position[0]));return [Math.max(-127,Math.min(127,Math.round(east/4))),Math.max(-127,Math.min(127,Math.round(north/4)))];});
     }
+    function routeProgressPercent(){
+      if(!route?.geometry?.coordinates||!position||!route.distance)return 0;
+      const coords=route.geometry.coordinates,idx=nearestIndex(coords,position);let remaining=0;
+      for(let i=idx;i<coords.length-1;i++)remaining+=meters([coords[i][1],coords[i][0]],[coords[i+1][1],coords[i+1][0]]);
+      return Math.max(0,Math.min(100,Math.round((1-remaining/route.distance)*100)));
+    }
     async function refreshRoads(force=false){
       if(!position||!navigating||roadRequestInFlight)return;
       if(!force&&lastRoadPoint&&meters(position,lastRoadPoint)<120)return;
@@ -182,11 +188,12 @@
       if(!characteristic||!navigating||!position||!route)return;
       const now=Date.now();if(now-lastSentAt<300)return;lastSentAt=now;
       const h=Math.round(currentHeading())%360,b=Math.round(route.nextBearing)%360,d=Math.min(65535,route.distanceToTurn||0),pts=localPath();
-      const packet=new Uint8Array(17);const view=new DataView(packet.buffer);packet[0]=1;view.setUint16(1,h,true);view.setUint16(3,b,true);view.setUint16(5,d,true);packet[7]=route.id;packet[8]=Math.min(4,pts.length);
+      const packet=new Uint8Array(19);const view=new DataView(packet.buffer);packet[0]=3;view.setUint16(1,h,true);view.setUint16(3,b,true);view.setUint16(5,d,true);packet[7]=route.id;packet[8]=Math.min(4,pts.length);
       for(let i=0;i<4;i++){packet[9+i*2]=pts[i]?.[0]??0;packet[10+i*2]=pts[i]?.[1]??0;}
+      packet[17]=Math.max(0,Math.min(255,Math.round((position.speedMps||0)*3.6)));packet[18]=routeProgressPercent();
       try{if(characteristic.writeValueWithoutResponse)await characteristic.writeValueWithoutResponse(packet);else await characteristic.writeValue(packet);say(`Display live · ${h}° · ${route.maneuver} · ${d} m`);}catch(e){say(`Bluetooth update failed: ${e.message}`);}
     }
-    function onPosition(p){const latlng=[p.coords.latitude,p.coords.longitude];showLocation(latlng);position.heading=Number.isFinite(p.coords.heading)?p.coords.heading:null;
+    function onPosition(p){const latlng=[p.coords.latitude,p.coords.longitude];showLocation(latlng);position.heading=Number.isFinite(p.coords.heading)?p.coords.heading:null;position.speedMps=Number.isFinite(p.coords.speed)?Math.max(0,p.coords.speed):0;
       if(navigating)map.panTo(latlng,{animate:false});else map.panTo(latlng,{animate:true,duration:.3});
       if(!Number.isFinite(compassHeading)&&position.heading!=null&&p.coords.speed>.7){/* GPS course used while moving */}
       $status('gpsStatus',`Live location · ±${Math.round(p.coords.accuracy)} m`,true);

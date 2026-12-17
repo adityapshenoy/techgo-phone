@@ -1,4 +1,4 @@
-const CACHE = 'techgo-shell-v3';
+const CACHE = 'techgo-shell-v4';
 const HOME = new URL('./', self.registration.scope);
 const SHELL = ['', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png'].map(path => new URL(path, HOME).href);
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting())));
