@@ -69,9 +69,20 @@
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);
     const routeLine=L.geoJSON(null,{style:{color:'#2586f4',weight:6,opacity:.92}}).addTo(map);
     let position=null,destination=null,userMarker=null,destMarker=null,route=null,device=null,characteristic=null;
+    let nativeConnected=false,nativeWriteId=0;const nativeWrites=new Map();
     let watchId=null,compassHeading=null,navigating=false,lastRouteAt=0,lastRoutePoint=null,lastSentAt=0;
     let nearbyRoads=[],lastRoadPoint=null,roadRequestAt=0,roadRequestInFlight=false;
     const $status=(id,text,on)=>{$(id).textContent=text;$(id.replace('Status','Dot')).classList.toggle('on',!!on);};
+    const hasDisplayLink=()=>nativeConnected||!!characteristic;
+    window.techGoNativeConnected=(connected,message)=>{nativeConnected=!!connected;$status('bleStatus',message|| (connected?'Connected to TechGo':'Display not connected'),connected);say(message||'');if(connected&&navigating){sendRoads().then(sendUpdate);}};
+    window.techGoNativeDisconnected=()=>{nativeConnected=false;for(const pending of nativeWrites.values())pending.reject(new Error('Display disconnected'));nativeWrites.clear();navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');};
+    window.techGoNativeWriteResult=(id,ok,message)=>{const pending=nativeWrites.get(String(id));if(!pending)return;nativeWrites.delete(String(id));ok?pending.resolve():pending.reject(new Error(message||'Bluetooth write failed'));};
+    function writePacket(packet){
+      if(window.TechGoNative)return new Promise((resolve,reject)=>{const id=String(++nativeWriteId);nativeWrites.set(id,{resolve,reject});let binary='';for(const value of packet)binary+=String.fromCharCode(value);window.TechGoNative.write(id,btoa(binary));});
+      if(!characteristic)return Promise.reject(new Error('Display not connected'));
+      if(characteristic.writeValueWithoutResponse)return characteristic.writeValueWithoutResponse(packet);
+      return characteristic.writeValue(packet);
+    }
     const rad=d=>d*Math.PI/180;
     function meters(a,b){const R=6371000,p1=rad(a[0]),p2=rad(b[0]),dp=rad(b[0]-a[0]),dl=rad(b[1]-a[1]);const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
     function bearing(a,b){const p1=rad(a[0]),p2=rad(b[0]),dl=rad(b[1]-a[1]);return (Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))*180/Math.PI+360)%360;}
@@ -174,24 +185,23 @@
       }).filter(Boolean);
     }
     async function sendRoads(){
-      if(!characteristic||!navigating)return;
+      if(!hasDisplayLink()||!navigating)return;
       const segments=roadPacketSegments(),chunks=Math.max(1,Math.ceil(segments.length/3));
       for(let chunk=0;chunk<chunks;chunk++){
         const batch=segments.slice(chunk*3,chunk*3+3),packet=new Uint8Array(4+batch.length*5);
         packet[0]=2;packet[1]=chunk;packet[2]=batch.length;
         batch.forEach((s,i)=>{for(let j=0;j<5;j++)packet[4+i*5+j]=s[j]&255;});
-        if(characteristic.writeValue)await characteristic.writeValue(packet);
-        else await characteristic.writeValueWithoutResponse(packet);
+        await writePacket(packet);
       }
     }
     async function sendUpdate(){
-      if(!characteristic||!navigating||!position||!route)return;
+      if(!hasDisplayLink()||!navigating||!position||!route)return;
       const now=Date.now();if(now-lastSentAt<300)return;lastSentAt=now;
       const h=Math.round(currentHeading())%360,b=Math.round(route.nextBearing)%360,d=Math.min(65535,route.distanceToTurn||0),pts=localPath();
       const packet=new Uint8Array(19);const view=new DataView(packet.buffer);packet[0]=3;view.setUint16(1,h,true);view.setUint16(3,b,true);view.setUint16(5,d,true);packet[7]=route.id;packet[8]=Math.min(4,pts.length);
       for(let i=0;i<4;i++){packet[9+i*2]=pts[i]?.[0]??0;packet[10+i*2]=pts[i]?.[1]??0;}
       packet[17]=Math.max(0,Math.min(255,Math.round((position.speedMps||0)*3.6)));packet[18]=routeProgressPercent();
-      try{if(characteristic.writeValueWithoutResponse)await characteristic.writeValueWithoutResponse(packet);else await characteristic.writeValue(packet);say(`Display live · ${h}° · ${route.maneuver} · ${d} m`);}catch(e){say(`Bluetooth update failed: ${e.message}`);}
+      try{await writePacket(packet);say(`Display live · ${h}° · ${route.maneuver} · ${d} m`);}catch(e){say(`Bluetooth update failed: ${e.message}`);}
     }
     function onPosition(p){const latlng=[p.coords.latitude,p.coords.longitude];showLocation(latlng);position.heading=Number.isFinite(p.coords.heading)?p.coords.heading:null;position.speedMps=Number.isFinite(p.coords.speed)?Math.max(0,p.coords.speed):0;
       if(navigating)map.panTo(latlng,{animate:false});else map.panTo(latlng,{animate:true,duration:.3});
@@ -213,6 +223,7 @@
     });
     map.on('click',e=>{if(!position){say('Tap Use my location first.');return;}destination=[e.latlng.lat,e.latlng.lng];if(destMarker)destMarker.remove();destMarker=L.marker(destination).addTo(map).bindPopup('Destination').openPopup();route=null;routeLine.clearLayers();$('start').disabled=false;$('maneuver').textContent='Destination selected';$('distance').textContent='Press Start live navigation';say('Destination set. Start navigation to calculate the route.');});
     $('connect').addEventListener('click',async()=>{
+      if(window.TechGoNative){$status('bleStatus','Connecting…',false);say('Connecting to TechGo…');window.TechGoNative.connect();return;}
       if(!navigator.bluetooth){say('Bluetooth needs Chrome on Android and this HTTPS page.');return;}
       try{device=await navigator.bluetooth.requestDevice({filters:[{name:'TechGo'}],optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',()=>{characteristic=null;navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');});$status('bleStatus','Connecting…',false);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);characteristic=await service.getCharacteristic(UPDATE);$status('bleStatus','Display connected',true);say('Display connected.');if(navigating){await sendRoads();sendUpdate();}}catch(e){$status('bleStatus','Display not connected',false);say(`Bluetooth connection failed: ${e.message}`);}
     });
