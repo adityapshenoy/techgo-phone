@@ -137,18 +137,19 @@
         const response=await fetch(OVERPASS,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:`data=${encodeURIComponent(query)}`});
         if(!response.ok)throw new Error(`Street map service returned ${response.status}`);
         const data=await response.json(),features=[];
-        for(const major of [true,false])for(const way of data.elements||[]){
+        for(const way of data.elements||[]){
           const kind=['motorway','trunk','primary','secondary','tertiary'].includes(way.tags?.highway);
-          if(kind!==major||!Array.isArray(way.geometry))continue;
-          for(let i=1;i<way.geometry.length&&features.length<48;i++){
+          if(!Array.isArray(way.geometry))continue;
+          for(let i=1;i<way.geometry.length;i++){
             const a=way.geometry[i-1],b=way.geometry[i];
             if(a.lat===b.lat&&a.lon===b.lon)continue;
-            if(meters(center,[a.lat,a.lon])>400||meters(center,[b.lat,b.lon])>400)continue;
-            features.push({a:[a.lon,a.lat],b:[b.lon,b.lat],kind:kind?1:0});
+            const midpoint=[(a.lat+b.lat)/2,(a.lon+b.lon)/2],distance=meters(center,midpoint);
+            if(distance>145)continue;
+            features.push({a:[a.lon,a.lat],b:[b.lon,b.lat],kind:kind?1:0,distance});
           }
-          if(features.length>=48)break;
         }
-        nearbyRoads=features;
+        features.sort((a,b)=>a.distance-b.distance);
+        nearbyRoads=features.slice(0,48).map(({distance,...road})=>road);
         await sendRoads();
         say(`Street map loaded · ${features.length} nearby road segments`);
       }catch(error){say(`Street map unavailable: ${error.message}`);}
