@@ -137,12 +137,12 @@
             const a=way.geometry[i-1],b=way.geometry[i];
             if(a.lat===b.lat&&a.lon===b.lon)continue;
             const midpoint=[(a.lat+b.lat)/2,(a.lon+b.lon)/2],distance=meters(center,midpoint);
-            if(distance>145)continue;
+            if(distance>210)continue;
             features.push({a:[a.lon,a.lat],b:[b.lon,b.lat],kind:kind?1:0,distance});
           }
         }
         features.sort((a,b)=>a.distance-b.distance);
-        nearbyRoads=features.slice(0,48).map(({distance,...road})=>road);
+        nearbyRoads=features.slice(0,120).map(({distance,...road})=>road);
         await sendRoads();
         say(`Street map loaded · ${features.length} nearby road segments`);
       }catch(error){say(`Street map unavailable: ${error.message}`);}
