@@ -3,59 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101820">
+  <meta name="theme-color" content="#07111f">
   <meta name="description" content="Live phone navigation to your TechGo round display.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <title>TechGo · Live navigation</title>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <style>
-    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background:#101820; color:#edf4f7; }
-    * { box-sizing:border-box; }
-    body { margin:0 auto; padding:18px 14px 30px; max-width:560px; }
-    h1 { margin:0; font-size:1.6rem; letter-spacing:-.03em; }
-    p { color:#aab8c0; line-height:1.45; }
-    .sub { margin:4px 0 14px; }
-    .card { margin-top:12px; padding:14px; border:1px solid #34424c; border-radius:18px; background:#19242d; }
-    .row { display:flex; gap:10px; align-items:center; }
-    .status { color:#c4d0d6; font-size:.9rem; }
-    .dot { flex:none; width:10px; height:10px; border-radius:50%; background:#f1b94a; }
-    .dot.on { background:#43d5ae; }
-    button { width:100%; min-height:48px; margin-top:10px; border:0; border-radius:12px; background:#3989f4; color:white; font:inherit; font-weight:700; }
-    button.secondary { background:#2c3a44; }
-    button:disabled { opacity:.45; }
-    #map { height:min(58vh,390px); min-height:280px; border-radius:14px; background:#e8ebdf; }
-    .hint { margin:10px 2px 0; font-size:.84rem; }
-    .guidance { display:flex; gap:12px; align-items:center; }
-    .turn-icon { display:grid; place-items:center; flex:none; width:48px; height:48px; border-radius:15px; background:#203c55; color:#66b6ff; font-size:1.55rem; }
-    .turn-text { font-size:1.05rem; font-weight:700; }
-    .distance { color:#aab8c0; font-size:.9rem; margin-top:2px; }
-    .small { font-size:.8rem; }
-    #log { min-height:1.4em; margin-bottom:0; overflow-wrap:anywhere; }
-    .leaflet-container { font:inherit; }
-    .leaflet-control-attribution { font-size:10px!important; }
+    :root{color-scheme:dark;font:15px/1.4 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#07111f;color:#f4f7fb;--muted:#94a3b8;--line:#223047;--panel:#101c2d;--blue:#438cff;--mint:#48e0b2}
+    *{box-sizing:border-box}body{margin:0 auto;max-width:620px;min-height:100dvh;padding:env(safe-area-inset-top) 16px calc(22px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 50% -18%,#18385d 0,transparent 52%),#07111f}
+    button{font:inherit;color:inherit;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}button:disabled{opacity:.38;cursor:default}
+    .topbar{height:58px;display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-weight:850;font-size:18px;letter-spacing:-.04em}.brand-mark{width:34px;height:34px;display:grid;place-items:center;border-radius:12px;background:linear-gradient(145deg,#53a4ff,#3165f1);box-shadow:0 5px 18px #337bff55}.brand-mark svg{width:20px}.live-pill,.device-pill{display:flex;align-items:center;gap:7px;color:#b9c6d8;background:#111d2d;border:1px solid #26364c;border-radius:999px;padding:7px 10px;font-size:11px;font-weight:750;letter-spacing:.04em}.dot{width:8px;height:8px;display:inline-block;flex:none;border-radius:50%;background:#f2b84b;box-shadow:0 0 0 3px #f2b84b1b}.dot.on{background:var(--mint);box-shadow:0 0 0 3px #48e0b21b}
+    .map-wrap{position:relative;overflow:hidden;height:min(54dvh,510px);min-height:310px;border:1px solid #31445b;border-radius:25px;background:#dce3df;box-shadow:0 18px 55px #0005}#map{width:100%;height:100%}.map-top{position:absolute;z-index:500;left:12px;right:12px;top:12px;display:flex;justify-content:space-between;align-items:center;pointer-events:none}.map-chip{display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #ffffff32;border-radius:999px;background:#091526df;color:#f5f8ff;font-size:12px;font-weight:700;backdrop-filter:blur(12px);box-shadow:0 5px 18px #0002}.map-chip svg{width:15px;height:15px}.map-buttons{position:absolute;z-index:500;right:12px;bottom:16px;display:grid;gap:8px}.map-fab{width:42px;height:42px;border-radius:14px;background:#0b1728e8;border:1px solid #ffffff2b;display:grid;place-items:center;box-shadow:0 4px 14px #0003}.map-fab svg{width:19px;height:19px}.map-hint{position:absolute;z-index:500;left:12px;bottom:17px;max-width:calc(100% - 70px);color:#d9e2ed;background:#091526dd;padding:8px 11px;border:1px solid #ffffff20;border-radius:12px;font-size:11px;backdrop-filter:blur(10px);pointer-events:none}
+    .section-label{margin:19px 2px 9px;color:#8293a9;font-size:10px;font-weight:850;letter-spacing:.16em;text-transform:uppercase}.guidance{display:flex;align-items:center;gap:14px;padding:15px;border:1px solid #26364c;border-radius:22px;background:linear-gradient(125deg,#14253b,#101a2a);box-shadow:0 12px 28px #0002}.turn-icon{width:58px;height:58px;flex:none;display:grid;place-items:center;border:1px solid #3266a1;border-radius:18px;background:linear-gradient(145deg,#1a3960,#142a47);color:#84bdff;font-size:32px;font-weight:650}.guide-copy{min-width:0;flex:1}.eyebrow{margin-bottom:2px;color:#7f95b1;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.turn-text{font-size:19px;font-weight:780;letter-spacing:-.035em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.distance{margin-top:3px;color:#a9b8ca;font-size:12px}.eta{padding-left:12px;border-left:1px solid #34445a;text-align:right;white-space:nowrap}.eta-value{font-size:18px;font-weight:800}.eta-label{color:#8192a8;font-size:10px}
+    .status-row{display:flex;align-items:center;justify-content:space-between;margin-top:12px;padding:0 3px}.status-group{display:flex;align-items:center;gap:8px;color:#b8c4d4;font-size:12px}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.action{min-height:50px;display:flex;justify-content:center;align-items:center;gap:9px;padding:0 12px;border:1px solid #2c3d54;border-radius:15px;background:#142136;font-size:13px;font-weight:780;transition:transform .15s,filter .15s}.action:active{transform:scale(.98)}.action svg{width:18px;height:18px}.action.primary{border-color:#5b9cff;background:linear-gradient(135deg,#438fff,#356ce9);box-shadow:0 8px 22px #3779f544}.action.stop{background:#211a25;border-color:#49313a;color:#ffbdc6}.action.wide{grid-column:1/-1}.action:not(.primary):not(.stop){color:#d8e2ef}.hint{margin:11px 3px 0;color:#75869e;font-size:11px}.logline{min-height:18px;margin:13px 3px 0;color:#a9b8ca;font-size:11px;overflow-wrap:anywhere}.leaflet-container{font:inherit}.leaflet-control-attribution{font-size:9px!important;background:#fffD!important}.leaflet-control-attribution a{color:#28548a!important}.leaflet-popup-content-wrapper,.leaflet-popup-tip{border-radius:12px}.leaflet-control-zoom{display:none}.leaflet-container a{color:#2769d2}
+    @media(min-width:700px){body{padding-top:14px}.map-wrap{height:500px}.topbar{height:62px}}
   </style>
 </head>
 <body>
-  <h1>TechGo</h1>
-  <p class="sub">Live directions from your phone to the round display.</p>
-  <section class="card">
-    <div class="row"><span id="gpsDot" class="dot"></span><span id="gpsStatus" class="status">Location is off</span></div>
-    <button id="locate">Use my location</button>
-    <p class="hint">Your phone’s location is used for navigation. Route requests send your current and chosen map points to the OpenStreetMap based routing service.</p>
-  </section>
-  <section class="card"><div id="map" aria-label="OpenStreetMap route map"></div><p class="hint">Tap the map to choose a destination. Map data © OpenStreetMap contributors.</p></section>
-  <section class="card guidance">
-    <div class="turn-icon" id="turnIcon">↑</div>
-    <div><div id="maneuver" class="turn-text">Choose a destination</div><div id="distance" class="distance">Start location, then tap the map</div></div>
-  </section>
-  <section class="card">
-    <div class="row"><span id="bleDot" class="dot"></span><span id="bleStatus" class="status">Display not connected</span></div>
-    <button id="connect" class="secondary">Connect to TechGo display</button>
-    <button id="start" disabled>Start live navigation</button>
-    <button id="stop" class="secondary" disabled>Stop navigation</button>
-    <p id="log" class="small">Open this page in Chrome on Android to connect over Bluetooth.</p>
-  </section>
+  <header class="topbar"><div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z"/><circle cx="12" cy="9" r="2.3"/></svg></span>TechGo</div><div class="live-pill"><span class="dot" id="gpsDot"></span><span id="gpsStatus">GPS OFF</span></div></header>
+  <main>
+    <section class="map-wrap" aria-label="Navigation map"><div id="map" aria-label="OpenStreetMap route map"></div><div class="map-top"><div class="map-chip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20z"/><path d="M9 4v13.5M15 6.5V20"/></svg>LIVE MAP</div><div class="map-chip" id="mapMode">TAP TO SET DESTINATION</div></div><div class="map-hint" id="mapHint">Tap anywhere on the map to choose where to go</div><div class="map-buttons"><button class="map-fab" id="recenter" aria-label="Center map on my location" title="Center on my location"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg></button></div></section>
+    <div class="section-label">Next instruction</div>
+    <section class="guidance"><div class="turn-icon" id="turnIcon">↑</div><div class="guide-copy"><div class="eyebrow">UP NEXT</div><div id="maneuver" class="turn-text">Choose a destination</div><div id="distance" class="distance">Start location, then tap the map</div></div><div class="eta"><div class="eta-value" id="totalDistance">—</div><div class="eta-label">ROUTE</div></div></section>
+    <div class="status-row"><div class="status-group"><span id="bleDot" class="dot"></span><span id="bleStatus">Display disconnected</span></div><div class="device-pill">ROUND DISPLAY</div></div>
+    <section class="actions"><button id="locate" class="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2"/></svg>My location</button><button id="connect" class="action"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg>Connect display</button><button id="start" class="action primary wide" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Start navigation</button><button id="stop" class="action stop wide" disabled>Pause navigation</button></section>
+    <p id="log" class="logline" aria-live="polite">Choose your location, tap a destination, then start a route.</p>
+    <p class="hint">Map data © OpenStreetMap contributors</p>
+  </main>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     'use strict';
@@ -102,6 +77,7 @@
       if(next!==here)route.nextBearing=bearing([coords[here][1],coords[here][0]],[coords[next][1],coords[next][0]]);
       $('maneuver').textContent=route.maneuver;
       $('distance').textContent=`${route.distanceToTurn} m to turn · ${Math.max(0,Math.round(route.distance/100)/10)} km total`;
+      $('totalDistance').textContent=`${Math.max(0,Math.round(route.distance/100)/10)} km`;
       $('turnIcon').textContent=route.id===2?'↰':route.id===1?'↱':route.id===3?'●':route.id===4?'⟳':'↑';
     }
     async function getRoute(){
@@ -206,7 +182,7 @@
     function onPosition(p){const latlng=[p.coords.latitude,p.coords.longitude];showLocation(latlng);position.heading=Number.isFinite(p.coords.heading)?p.coords.heading:null;position.speedMps=Number.isFinite(p.coords.speed)?Math.max(0,p.coords.speed):0;
       if(navigating)map.panTo(latlng,{animate:false});else map.panTo(latlng,{animate:true,duration:.3});
       if(!Number.isFinite(compassHeading)&&position.heading!=null&&p.coords.speed>.7){/* GPS course used while moving */}
-      $status('gpsStatus',`Live location · ±${Math.round(p.coords.accuracy)} m`,true);
+      $status('gpsStatus',`GPS ±${Math.round(p.coords.accuracy)}m`,true);
       if(destination&&navigating){
         if(!lastRoadPoint||meters(position,lastRoadPoint)>120)refreshRoads();
         if(!route||!lastRoutePoint||meters(position,lastRoutePoint)>35)getRoute();
@@ -217,11 +193,12 @@
     $('locate').addEventListener('click',()=>{
       if(!navigator.geolocation){say('This browser does not provide GPS location.');return;}
       if(watchId!==null){navigator.geolocation.clearWatch(watchId);watchId=null;$status('gpsStatus','Location paused',false);$('locate').textContent='Use my location';return;}
-      $status('gpsStatus','Requesting location permission…',false);
+      $status('gpsStatus','GPS WAIT',false);
       watchId=navigator.geolocation.watchPosition(onPosition,e=>{$status('gpsStatus',e.message,false);say('Allow location access in Chrome settings, then retry.');},{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
       $('locate').textContent='Pause location';
     });
-    map.on('click',e=>{if(!position){say('Tap Use my location first.');return;}destination=[e.latlng.lat,e.latlng.lng];if(destMarker)destMarker.remove();destMarker=L.marker(destination).addTo(map).bindPopup('Destination').openPopup();route=null;routeLine.clearLayers();$('start').disabled=false;$('maneuver').textContent='Destination selected';$('distance').textContent='Press Start live navigation';say('Destination set. Start navigation to calculate the route.');});
+    map.on('click',e=>{if(!position){say('Tap My location first.');return;}destination=[e.latlng.lat,e.latlng.lng];if(destMarker)destMarker.remove();destMarker=L.marker(destination).addTo(map).bindPopup('Destination').openPopup();route=null;routeLine.clearLayers();$('start').disabled=false;$('maneuver').textContent='Destination selected';$('distance').textContent='Start navigation to get directions';$('mapMode').textContent='DESTINATION SET';$('mapHint').textContent='Destination pinned · press Start navigation';$('totalDistance').textContent='—';say('Destination set. Start navigation to calculate the route.');});
+    $('recenter').addEventListener('click',()=>{if(position)map.setView(position,navigating?18:16,{animate:true});else say('Tap My location to find your position first.');});
     $('connect').addEventListener('click',async()=>{
       if(window.TechGoNative){$status('bleStatus','Connecting…',false);say('Connecting to TechGo…');window.TechGoNative.connect();return;}
       if(!navigator.bluetooth){say('Bluetooth needs Chrome on Android and this HTTPS page.');return;}
@@ -230,9 +207,9 @@
     $('start').addEventListener('click',async()=>{
       if(!position){say('Turn on live location first.');return;}
       if(!destination){say('Tap the map to choose a destination first.');return;}
-      navigating=true;$('start').disabled=true;$('stop').disabled=false;lastRouteAt=0;lastRoadPoint=null;route=null;routeLine.clearLayers();map.setView(position,18,{animate:false});await getRoute();if(!route){navigating=false;$('start').disabled=false;$('stop').disabled=true;return;}map.setView(position,18,{animate:false});refreshRoads(true);await sendUpdate();
+      navigating=true;$('start').disabled=true;$('stop').disabled=false;$('mapMode').textContent='NAVIGATING';$('mapHint').textContent='Following your live location';lastRouteAt=0;lastRoadPoint=null;route=null;routeLine.clearLayers();map.setView(position,18,{animate:false});await getRoute();if(!route){navigating=false;$('start').disabled=false;$('stop').disabled=true;$('mapMode').textContent='DESTINATION SET';return;}map.setView(position,18,{animate:false});refreshRoads(true);await sendUpdate();
     });
-    $('stop').addEventListener('click',()=>{navigating=false;$('stop').disabled=true;$('start').disabled=!destination;say('Navigation paused. Location watch stays on.');});
+    $('stop').addEventListener('click',()=>{navigating=false;$('stop').disabled=true;$('start').disabled=!destination;$('mapMode').textContent='NAVIGATION PAUSED';$('mapHint').textContent='Navigation paused · location is still updating';say('Navigation paused. Location watch stays on.');});
     window.addEventListener('deviceorientationabsolute',e=>{if(Number.isFinite(e.alpha)){compassHeading=(360-e.alpha)%360;if(navigating)sendUpdate();}},{passive:true});
     window.addEventListener('deviceorientation',e=>{if(!Number.isFinite(compassHeading)&&e.absolute&&Number.isFinite(e.alpha)){compassHeading=(360-e.alpha)%360;if(navigating)sendUpdate();}},{passive:true});
   </script>
