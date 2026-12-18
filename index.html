@@ -37,29 +37,32 @@
     if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
     const SERVICE='7a2b0001-4c6d-4e8f-9a10-1234567890ab';
     const UPDATE='7a2b0002-4c6d-4e8f-9a10-1234567890ab';
+    const ZOOM='7a2b0003-4c6d-4e8f-9a10-1234567890ab';
     const ROUTER='https://router.project-osrm.org/route/v1/driving/';
     const OVERPASS='https://overpass-api.de/api/interpreter';
     const $=id=>document.getElementById(id);
     const map=L.map('map',{zoomControl:false}).setView([10.05,76.25],13);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);
+    const osmTiles=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',referrerPolicy:'strict-origin-when-cross-origin'});
     const routeLine=L.geoJSON(null,{style:{color:'#2586f4',weight:6,opacity:.92}}).addTo(map);
     let position=null,destination=null,userMarker=null,destMarker=null,route=null,device=null,characteristic=null;
     let nativeConnected=false,nativeWriteId=0;const nativeWrites=new Map();
-    let nativeFrameTimer=null;
+    let nativeFrameTimer=null,mapTilesLoading=false;
     let watchId=null,compassHeading=null,navigating=false,lastRouteAt=0,lastRoutePoint=null,lastSentAt=0;
     let nearbyRoads=[],lastRoadPoint=null,roadRequestAt=0,roadRequestInFlight=false;
     const $status=(id,text,on)=>{$(id).textContent=text;$(id.replace('Status','Dot')).classList.toggle('on',!!on);};
+    osmTiles.on('loading',()=>{mapTilesLoading=true;}).on('load',()=>{mapTilesLoading=false;if(navigating&&nativeConnected)setTimeout(captureDisplayMap,250);}).addTo(map);
     const hasDisplayLink=()=>nativeConnected||!!characteristic;
     window.techGoNativeConnected=(connected,message)=>{nativeConnected=!!connected;$status('bleStatus',message|| (connected?'Connected to TechGo':'Display not connected'),connected);say(message||'');if(connected&&navigating){sendRoads().then(sendUpdate);startMapStreaming();}};
     window.techGoNativeDisconnected=()=>{nativeConnected=false;if(nativeFrameTimer!==null){clearInterval(nativeFrameTimer);nativeFrameTimer=null;}for(const pending of nativeWrites.values())pending.reject(new Error('Display disconnected'));nativeWrites.clear();navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');};
     window.techGoNativeWriteResult=(id,ok,message)=>{const pending=nativeWrites.get(String(id));if(!pending)return;nativeWrites.delete(String(id));ok?pending.resolve():pending.reject(new Error(message||'Bluetooth write failed'));};
+    window.techGoNativeZoom=(command)=>{if(!navigating)return;const target=Math.max(12,Math.min(19,map.getZoom()+(Number(command)===1?1:-1)));map.setZoom(target,{animate:false});say(`Display map zoom · ${target}`);setTimeout(captureDisplayMap,1400);};
     function writePacket(packet){
       if(window.TechGoNative)return new Promise((resolve,reject)=>{const id=String(++nativeWriteId);nativeWrites.set(id,{resolve,reject});let binary='';for(const value of packet)binary+=String.fromCharCode(value);window.TechGoNative.write(id,btoa(binary));});
       if(!characteristic)return Promise.reject(new Error('Display not connected'));
       if(characteristic.writeValueWithoutResponse)return characteristic.writeValueWithoutResponse(packet);
       return characteristic.writeValue(packet);
     }
-    function captureDisplayMap(){if(!window.TechGoNative||!nativeConnected||!navigating)return;const r=$('map').getBoundingClientRect();window.TechGoNative.captureMapFrame(r.left,r.top,r.width,r.height,window.innerWidth,window.innerHeight);}
+    function captureDisplayMap(){if(!window.TechGoNative||!nativeConnected||!navigating||mapTilesLoading)return;const r=$('map').getBoundingClientRect();window.TechGoNative.captureMapFrame(r.left,r.top,r.width,r.height,window.innerWidth,window.innerHeight);}
     function startMapStreaming(){if(!window.TechGoNative||!nativeConnected||!navigating||nativeFrameTimer!==null)return;captureDisplayMap();nativeFrameTimer=setInterval(captureDisplayMap,2500);}
     const rad=d=>d*Math.PI/180;
     function meters(a,b){const R=6371000,p1=rad(a[0]),p2=rad(b[0]),dp=rad(b[0]-a[0]),dl=rad(b[1]-a[1]);const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
@@ -205,7 +208,7 @@
     $('connect').addEventListener('click',async()=>{
       if(window.TechGoNative){$status('bleStatus','Connecting…',false);say('Connecting to TechGo…');window.TechGoNative.connect();return;}
       if(!navigator.bluetooth){say('Bluetooth needs Chrome on Android and this HTTPS page.');return;}
-      try{device=await navigator.bluetooth.requestDevice({filters:[{name:'TechGo'}],optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',()=>{characteristic=null;navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');});$status('bleStatus','Connecting…',false);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);characteristic=await service.getCharacteristic(UPDATE);$status('bleStatus','Display connected',true);say('Display connected.');if(navigating){await sendRoads();sendUpdate();}}catch(e){$status('bleStatus','Display not connected',false);say(`Bluetooth connection failed: ${e.message}`);}
+      try{device=await navigator.bluetooth.requestDevice({filters:[{name:'TechGo'}],optionalServices:[SERVICE]});device.addEventListener('gattserverdisconnected',()=>{characteristic=null;navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');});$status('bleStatus','Connecting…',false);const server=await device.gatt.connect();const service=await server.getPrimaryService(SERVICE);characteristic=await service.getCharacteristic(UPDATE);const zoomCharacteristic=await service.getCharacteristic(ZOOM);await zoomCharacteristic.startNotifications();zoomCharacteristic.addEventListener('characteristicvaluechanged',event=>window.techGoNativeZoom(event.target.value.getUint8(0)));$status('bleStatus','Display connected',true);say('Display connected.');if(navigating){await sendRoads();sendUpdate();}}catch(e){$status('bleStatus','Display not connected',false);say(`Bluetooth connection failed: ${e.message}`);}
     });
     $('start').addEventListener('click',async()=>{
       if(!position){say('Turn on live location first.');return;}
