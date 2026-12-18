@@ -1,0 +1,16 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.techgo.demo'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.techgo.navigation'
+        minSdk 26
+        targetSdk 32
+        versionCode 2
+        versionName '1.1.0'
+    }
+}
