@@ -131,7 +131,7 @@
       if(Date.now()-roadRequestAt<15000)return;
       const center=[...position],latPad=0.0022,lonPad=latPad/Math.max(.2,Math.cos(rad(center[0])));
       const bbox=`${center[0]-latPad},${center[1]-lonPad},${center[0]+latPad},${center[1]+lonPad}`;
-      const query=`[out:json][timeout:20];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road)$"](${bbox});out geom;`;
+      const query=`[out:json][timeout:20];way["highway"~"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|road|cycleway|footway|path|track)$"](${bbox});out geom;`;
       roadRequestAt=Date.now();lastRoadPoint=center;roadRequestInFlight=true;
       try{
         const response=await fetch(OVERPASS,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8'},body:`data=${encodeURIComponent(query)}`});
@@ -149,7 +149,7 @@
           }
         }
         features.sort((a,b)=>a.distance-b.distance);
-        nearbyRoads=features.slice(0,120).map(({distance,...road})=>road);
+        nearbyRoads=features.slice(0,160).map(({distance,...road})=>road);
         await sendRoads();
         say(`Street map loaded · ${features.length} nearby road segments`);
       }catch(error){say(`Street map unavailable: ${error.message}`);}
