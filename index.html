@@ -46,24 +46,22 @@
     const routeLine=L.geoJSON(null,{style:{color:'#2586f4',weight:6,opacity:.92}}).addTo(map);
     let position=null,destination=null,userMarker=null,destMarker=null,route=null,device=null,characteristic=null;
     let nativeConnected=false,nativeWriteId=0;const nativeWrites=new Map();
-    let nativeFrameTimer=null,mapTilesLoading=false,displayZoomFactor=1;
+    let displayZoomFactor=1;
     let watchId=null,compassHeading=null,navigating=false,lastRouteAt=0,lastRoutePoint=null,lastSentAt=0;
     let nearbyRoads=[],lastRoadPoint=null,roadRequestAt=0,roadRequestInFlight=false;
     const $status=(id,text,on)=>{$(id).textContent=text;$(id.replace('Status','Dot')).classList.toggle('on',!!on);};
-    osmTiles.on('loading',()=>{mapTilesLoading=true;}).on('load',()=>{mapTilesLoading=false;if(navigating&&nativeConnected)setTimeout(captureDisplayMap,250);}).addTo(map);
+    osmTiles.addTo(map);
     const hasDisplayLink=()=>nativeConnected||!!characteristic;
-    window.techGoNativeConnected=(connected,message)=>{nativeConnected=!!connected;$status('bleStatus',message|| (connected?'Connected to TechGo':'Display not connected'),connected);say(message||'');if(connected&&navigating){sendRoads().then(sendUpdate);startMapStreaming();}};
-    window.techGoNativeDisconnected=()=>{nativeConnected=false;if(nativeFrameTimer!==null){clearInterval(nativeFrameTimer);nativeFrameTimer=null;}for(const pending of nativeWrites.values())pending.reject(new Error('Display disconnected'));nativeWrites.clear();navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');};
+    window.techGoNativeConnected=(connected,message)=>{nativeConnected=!!connected;$status('bleStatus',message|| (connected?'Connected to TechGo':'Display not connected'),connected);say(message||'');if(connected&&navigating){sendRoads().then(sendUpdate);}};
+    window.techGoNativeDisconnected=()=>{nativeConnected=false;for(const pending of nativeWrites.values())pending.reject(new Error('Display disconnected'));nativeWrites.clear();navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');};
     window.techGoNativeWriteResult=(id,ok,message)=>{const pending=nativeWrites.get(String(id));if(!pending)return;nativeWrites.delete(String(id));ok?pending.resolve():pending.reject(new Error(message||'Bluetooth write failed'));};
-    window.techGoNativeZoom=(command)=>{if(!navigating)return;const zoomIn=Number(command)===1;displayZoomFactor=Math.max(.4,Math.min(3,displayZoomFactor*(zoomIn?1.5:1/1.5)));const target=Math.max(12,Math.min(19,map.getZoom()+(zoomIn?1:-1)));map.setZoom(target,{animate:false});refreshGuidance();sendUpdate();say(`Display map zoom · ${target}`);setTimeout(captureDisplayMap,1400);};
+    window.techGoNativeZoom=(command)=>{if(!navigating)return;const zoomIn=Number(command)===1;displayZoomFactor=Math.max(.4,Math.min(3,displayZoomFactor*(zoomIn?1.5:1/1.5)));const target=Math.max(12,Math.min(19,map.getZoom()+(zoomIn?1:-1)));map.setZoom(target,{animate:false});refreshGuidance();sendUpdate();say(`Display map zoom · ${target}`);};
     function writePacket(packet){
       if(window.TechGoNative)return new Promise((resolve,reject)=>{const id=String(++nativeWriteId);nativeWrites.set(id,{resolve,reject});let binary='';for(const value of packet)binary+=String.fromCharCode(value);window.TechGoNative.write(id,btoa(binary));});
       if(!characteristic)return Promise.reject(new Error('Display not connected'));
       if(characteristic.writeValueWithoutResponse)return characteristic.writeValueWithoutResponse(packet);
       return characteristic.writeValue(packet);
     }
-    function captureDisplayMap(){if(!window.TechGoNative||!nativeConnected||!navigating||mapTilesLoading)return;const r=$('map').getBoundingClientRect();window.TechGoNative.captureMapFrame(r.left,r.top,r.width,r.height,window.innerWidth,window.innerHeight);}
-    function startMapStreaming(){if(!window.TechGoNative||!nativeConnected||!navigating||nativeFrameTimer!==null)return;captureDisplayMap();nativeFrameTimer=setInterval(captureDisplayMap,2500);}
     const rad=d=>d*Math.PI/180;
     function meters(a,b){const R=6371000,p1=rad(a[0]),p2=rad(b[0]),dp=rad(b[0]-a[0]),dl=rad(b[1]-a[1]);const h=Math.sin(dp/2)**2+Math.cos(p1)*Math.cos(p2)*Math.sin(dl/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
     function bearing(a,b){const p1=rad(a[0]),p2=rad(b[0]),dl=rad(b[1]-a[1]);return (Math.atan2(Math.sin(dl)*Math.cos(p2),Math.cos(p1)*Math.sin(p2)-Math.sin(p1)*Math.cos(p2)*Math.cos(dl))*180/Math.PI+360)%360;}
@@ -214,9 +212,9 @@
     $('start').addEventListener('click',async()=>{
       if(!position){say('Turn on live location first.');return;}
       if(!destination){say('Tap the map to choose a destination first.');return;}
-      navigating=true;$('start').disabled=true;$('stop').disabled=false;$('mapMode').textContent='NAVIGATING';$('mapHint').textContent='Following your live location';lastRouteAt=0;lastRoadPoint=null;route=null;routeLine.clearLayers();map.setView(position,18,{animate:false});await getRoute();if(!route){navigating=false;$('start').disabled=false;$('stop').disabled=true;$('mapMode').textContent='DESTINATION SET';return;}map.setView(position,18,{animate:false});refreshRoads(true);await sendUpdate();startMapStreaming();
+      navigating=true;$('start').disabled=true;$('stop').disabled=false;$('mapMode').textContent='NAVIGATING';$('mapHint').textContent='Following your live location';lastRouteAt=0;lastRoadPoint=null;route=null;routeLine.clearLayers();map.setView(position,19,{animate:false});await getRoute();if(!route){navigating=false;$('start').disabled=false;$('stop').disabled=true;$('mapMode').textContent='DESTINATION SET';return;}map.setView(position,19,{animate:false});refreshRoads(true);await sendUpdate();
     });
-    $('stop').addEventListener('click',()=>{navigating=false;if(nativeFrameTimer!==null){clearInterval(nativeFrameTimer);nativeFrameTimer=null;}$('stop').disabled=true;$('start').disabled=!destination;$('mapMode').textContent='NAVIGATION PAUSED';$('mapHint').textContent='Navigation paused · location is still updating';say('Navigation paused. Location watch stays on.');});
+    $('stop').addEventListener('click',()=>{navigating=false;$('stop').disabled=true;$('start').disabled=!destination;$('mapMode').textContent='NAVIGATION PAUSED';$('mapHint').textContent='Navigation paused · location is still updating';say('Navigation paused. Location watch stays on.');});
     window.addEventListener('deviceorientationabsolute',e=>{if(Number.isFinite(e.alpha)){compassHeading=(360-e.alpha)%360;if(navigating)sendUpdate();}},{passive:true});
     window.addEventListener('deviceorientation',e=>{if(!Number.isFinite(compassHeading)&&e.absolute&&Number.isFinite(e.alpha)){compassHeading=(360-e.alpha)%360;if(navigating)sendUpdate();}},{passive:true});
   </script>
