@@ -46,7 +46,7 @@
     const routeLine=L.geoJSON(null,{style:{color:'#2586f4',weight:6,opacity:.92}}).addTo(map);
     let position=null,destination=null,userMarker=null,destMarker=null,route=null,device=null,characteristic=null;
     let nativeConnected=false,nativeWriteId=0;const nativeWrites=new Map();
-    let nativeFrameTimer=null,mapTilesLoading=false;
+    let nativeFrameTimer=null,mapTilesLoading=false,displayZoomFactor=1;
     let watchId=null,compassHeading=null,navigating=false,lastRouteAt=0,lastRoutePoint=null,lastSentAt=0;
     let nearbyRoads=[],lastRoadPoint=null,roadRequestAt=0,roadRequestInFlight=false;
     const $status=(id,text,on)=>{$(id).textContent=text;$(id.replace('Status','Dot')).classList.toggle('on',!!on);};
@@ -55,7 +55,7 @@
     window.techGoNativeConnected=(connected,message)=>{nativeConnected=!!connected;$status('bleStatus',message|| (connected?'Connected to TechGo':'Display not connected'),connected);say(message||'');if(connected&&navigating){sendRoads().then(sendUpdate);startMapStreaming();}};
     window.techGoNativeDisconnected=()=>{nativeConnected=false;if(nativeFrameTimer!==null){clearInterval(nativeFrameTimer);nativeFrameTimer=null;}for(const pending of nativeWrites.values())pending.reject(new Error('Display disconnected'));nativeWrites.clear();navigating=false;$status('bleStatus','Display disconnected',false);$('stop').disabled=true;$('start').disabled=!destination;say('Display disconnected.');};
     window.techGoNativeWriteResult=(id,ok,message)=>{const pending=nativeWrites.get(String(id));if(!pending)return;nativeWrites.delete(String(id));ok?pending.resolve():pending.reject(new Error(message||'Bluetooth write failed'));};
-    window.techGoNativeZoom=(command)=>{if(!navigating)return;const target=Math.max(12,Math.min(19,map.getZoom()+(Number(command)===1?1:-1)));map.setZoom(target,{animate:false});say(`Display map zoom · ${target}`);setTimeout(captureDisplayMap,1400);};
+    window.techGoNativeZoom=(command)=>{if(!navigating)return;const zoomIn=Number(command)===1;displayZoomFactor=Math.max(.4,Math.min(3,displayZoomFactor*(zoomIn?1.5:1/1.5)));const target=Math.max(12,Math.min(19,map.getZoom()+(zoomIn?1:-1)));map.setZoom(target,{animate:false});refreshGuidance();sendUpdate();say(`Display map zoom · ${target}`);setTimeout(captureDisplayMap,1400);};
     function writePacket(packet){
       if(window.TechGoNative)return new Promise((resolve,reject)=>{const id=String(++nativeWriteId);nativeWrites.set(id,{resolve,reject});let binary='';for(const value of packet)binary+=String.fromCharCode(value);window.TechGoNative.write(id,btoa(binary));});
       if(!characteristic)return Promise.reject(new Error('Display not connected'));
@@ -111,9 +111,10 @@
     function localPath(){
       if(!route?.geometry?.coordinates)return [];
       const coords=route.geometry.coordinates,idx=nearestIndex(coords,position),points=[];let travelled=0,last=idx;
+      const sampleMeters=30/displayZoomFactor;
       for(let i=idx+1;i<coords.length&&points.length<4;i++){
         travelled+=meters([coords[i-1][1],coords[i-1][0]],[coords[i][1],coords[i][0]]);
-        if(travelled>=30||i===coords.length-1){points.push(coords[i]);travelled=0;last=i;}
+        if(travelled>=sampleMeters||i===coords.length-1){points.push(coords[i]);travelled=0;last=i;}
       }
       if(points.length===0&&coords[last])points.push(coords[last]);
       return points.map(([lon,lat])=>{const north=(lat-position[0])*111320;const east=(lon-position[1])*111320*Math.cos(rad(position[0]));return [Math.max(-127,Math.min(127,Math.round(east/4))),Math.max(-127,Math.min(127,Math.round(north/4)))];});
